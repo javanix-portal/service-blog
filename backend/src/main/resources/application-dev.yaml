@@ -1,0 +1,6 @@
+# Local development against the portal database (infrastructure/scripts/local/db-forward.sh blog).
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/blog
+    username: blog
+    password: blog

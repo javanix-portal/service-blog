@@ -1,0 +1,28 @@
+# Local k3d chart install. 1Gi is only a disposable local volume fixture, not production sizing.
+# After the portal infrastructure and the Blog OIDC client are configured:
+#   infrastructure/scripts/local/redeploy.sh blog
+image:
+  repository: portal-registry:5000/blog
+  tag: dev
+  pullPolicy: Always
+
+media:
+  persistence:
+    size: 1Gi
+
+auth:
+  idp:
+    issuer: http://localhost:9000
+    internalUrl: http://auth-server.idp.svc.cluster.local
+
+portal:
+  appsUrl: http://apps.localhost:9000/apps.json
+
+ingress:
+  host: blog.localhost
+  bodyLimit:
+    traefik: true
+
+networkPolicy:
+  monitoringNamespaceLabels:
+    kubernetes.io/metadata.name: monitoring

@@ -1,0 +1,23 @@
+[versions]
+spring-boot = "4.2.0"
+spring-modulith = "2.2.0"
+openapi-generator = "7.28.0"
+wiremock = "3.13.2"
+graalvm-buildtools = "1.1.21"
+# the portal's shared libraries (shared-java-libs), each versioned by its own tag
+portal-identity = "0.3.0"
+portal-web = "0.1.7"
+portal-testkit = "0.1.2"
+
+[libraries]
+portal-identity = { module = "com.javanix.portal:identity", version.ref = "portal-identity" }
+portal-web = { module = "com.javanix.portal:web", version.ref = "portal-web" }
+portal-testkit = { module = "com.javanix.portal:testkit", version.ref = "portal-testkit" }
+spring-modulith-bom = { module = "org.springframework.modulith:spring-modulith-bom", version.ref = "spring-modulith" }
+wiremock-standalone = { module = "org.wiremock:wiremock-standalone", version.ref = "wiremock" }
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
+graalvm-native = { id = "org.graalvm.buildtools.native", version.ref = "graalvm-buildtools" }
+

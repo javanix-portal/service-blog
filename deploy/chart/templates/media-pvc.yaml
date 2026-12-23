@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "portal-lib.name" . }}-media
+  annotations:
+    # Protect user media from an accidental Helm uninstall; intentional volume removal is a separate ops action.
+    helm.sh/resource-policy: keep
+  labels:
+    {{- include "portal-lib.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.media.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ required "media.persistence.size must be set for a deployment" .Values.media.persistence.size | quote }}

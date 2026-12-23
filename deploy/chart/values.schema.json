@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "database",
+    "auth",
+    "ingress",
+    "media"
+  ],
+  "properties": {
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": {
+          "type": "object",
+          "properties": {
+            "cpu": { "type": ["string", "number"] },
+            "memory": { "type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi)$" }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "cpu": { "type": ["string", "number"] },
+            "memory": { "type": "string", "pattern": "^[1-9][0-9]*(Mi|Gi)$" }
+          }
+        }
+      }
+    },
+    "replicaCount": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "media": {
+      "type": "object",
+      "required": [
+        "root",
+        "persistence"
+      ],
+      "properties": {
+        "root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "persistence": {
+          "type": "object",
+          "required": [
+            "size"
+          ],
+          "properties": {
+            "storageClass": {
+              "type": "string"
+            },
+            "size": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$"
+            }
+          }
+        },
+        "backup": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "keepDaily": { "type": "integer", "minimum": 1 },
+            "keepWeekly": { "type": "integer", "minimum": 0 },
+            "schedule": {
+              "type": "string",
+              "minLength": 1
+            },
+            "image": {
+              "type": "string",
+              "minLength": 1
+            },
+            "existingSecret": {
+              "type": "string"
+            },
+            "activeDeadlineSeconds": {
+              "type": "integer",
+              "minimum": 60
+            }
+          }
+        },
+        "reconcile": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fix": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "database": {
+      "type": "object",
+      "required": [
+        "host",
+        "port",
+        "name",
+        "existingSecret"
+      ],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "poolSize": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "existingSecret": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": [
+        "idp"
+      ],
+      "properties": {
+        "idp": {
+          "type": "object",
+          "required": [
+            "issuer",
+            "clientId",
+            "existingSecret"
+          ],
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "[^/]$"
+            },
+            "internalUrl": {
+              "type": "string",
+              "pattern": "^$|[^/]$"
+            },
+            "clientId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "existingSecret": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "bodyLimit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "traefik": { "type": "boolean" },
+            "bytes": { "type": "integer", "minimum": 1048576, "maximum": 104857600 }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "enabled": {
+            "const": true
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "then": {
+        "required": [
+          "host"
+        ],
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

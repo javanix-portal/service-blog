@@ -1,0 +1,89 @@
+spring:
+  config:
+    import: optional:classpath:META-INF/build-info.properties
+  application:
+    name: blog
+  datasource:
+    hikari:
+      schema: ${blog.db.schema}
+      minimum-idle: 1
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        default_schema: ${blog.db.schema}
+  flyway:
+    locations: classpath:db/migration
+    enabled: true
+    baseline-on-migrate: false
+    schemas: ${blog.db.schema}
+    default-schema: ${blog.db.schema}
+    create-schemas: false
+  session:
+    jdbc:
+      initialize-schema: never
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+portal:
+  limits:
+    # Image bytes are processed separately; JSON and other requests have stricter feature-level bounds.
+    max-body-bytes: 11534336
+  security:
+    # an active account is trusted for 5 s across requests (one store lookup instead of one per request); disabling an account
+    # ends its access within that time
+    account-cache-ttl: 5s
+    # Post assets are public GETs only at the path level: the media module opens a file after checking that the viewer owns
+    # the post or that it is published and public, and answers 404 otherwise (SecurityTests, MediaTests).
+    public-get: /api/v1/info,/api/v1/authors/**,/api/v1/posts/*/*,/api/v1/posts/*/*/assets/*
+    csp:
+      # the browser highlights code with Shiki's WebAssembly regex engine (markdown.ts); the shared defaults (self, data: images)
+      # already cover everything else
+      script-src: "'wasm-unsafe-eval'"
+
+blog:
+  db:
+    schema: ${BLOG_DB_SCHEMA:public}
+  media:
+    root: ${BLOG_MEDIA_ROOT:./var/media}
+    orphan-grace: 15m
+    vips-directory: ${BLOG_VIPS_DIRECTORY:}
+    process-timeout: 30s
+    cleanup-interval: 30s
+    # volume versus database (docs/media-backup.md): reported as metrics and a log line; deleting orphan files is opt-in
+    reconcile-interval: 24h
+    reconcile-fix: ${BLOG_MEDIA_RECONCILE_FIX:false}
+    reconcile-min-age: 1h
+  limits:
+    posts-per-user: 1000
+    markdown-bytes: 100000
+    tags-per-post: 10
+    tag-code-points: 20
+    image-static-bytes: 10485760
+    image-animated-bytes: 1048576
+    image-account-bytes: 10485760
+    image-max-width: 1024
+    image-max-height: 728
+    # decoded size bound checked from the header before any pixel is decoded (decompression bombs)
+    image-max-pixels: 50000000
+    thumbnail-width: 320
+    thumbnail-height: 240
+    # per user and minute; an upload runs libvips, so this bounds the work one account can start (the ingress limit is the platform's)
+    uploads-per-minute: 20
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db,mediaRoot
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

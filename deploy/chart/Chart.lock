@@ -1,0 +1,6 @@
+dependencies:
+- name: portal-lib
+  repository: oci://ghcr.io/javanix-portal/charts
+  version: 0.3.5
+digest: sha256:d4771bfa90c09dc34a85ff45abe6458172aa05731616c52eb9951b770c9fa87c
+generated: "2026-12-11T15:19:03.556099423Z"

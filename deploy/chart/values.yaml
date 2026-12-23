@@ -1,0 +1,127 @@
+# Contract: docs/infra-contract.md. Cluster specifics (class, issuer) are values, never templates.
+# Keys read by portal-lib: image, replicaCount, containerPort, probes, resources, ingress, service.
+
+image:
+  repository: ghcr.io/javanix-portal/service-blog
+  # empty = Chart.appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# One replica because media is stored on a private ReadWriteOnce persistent volume.
+replicaCount: 1
+
+containerPort: 8080
+
+# one replica, and the scheduler and the in-memory rate limiter must never overlap during a rollout
+strategy:
+  type: Recreate
+
+# Actuator (health, probes, info, prometheus) lives on its own port, container-only: no Service port, never behind
+# the ingress. The env MANAGEMENT_SERVER_PORT is taken from the extraPorts entry named "management".
+extraPorts:
+  - name: management
+    port: 8081
+    internal: true
+
+probes:
+  port: management
+  path: /actuator/health/readiness
+  startup:
+    path: /actuator/health/readiness
+  readiness:
+    path: /actuator/health/readiness
+  liveness:
+    path: /actuator/health/liveness
+
+# Empty: the image's JAVA_TOOL_OPTIONS (the whole flag set is in deploy/Dockerfile) stays in force.
+# When set it REPLACES that env var as a whole, so it must restate every flag: an operator escape hatch (for
+# example a production OOM) that avoids a rebuild.
+javaOpts: ""
+
+# Measured: ~300 MiB idle, 373 MiB cgroup peak including a 49 Mpix image conversion (libvips runs outside the Java heap).
+# Memory request ~ steady state, limit with headroom for the conversion peak. No CPU limit: throttling only slows
+# startup and image processing; the request keeps the scheduler honest.
+resources:
+  requests:
+    cpu: 100m
+    memory: 320Mi
+  limits:
+    memory: 640Mi
+
+database:
+  host: postgres-rw.persistence.svc.cluster.local
+  port: 5432
+  name: blog
+  poolSize: 5
+  # keys: username, password
+  existingSecret: blog-db
+
+auth:
+  idp:
+    # public issuer, as in the ID token
+    issuer: ""
+    # base for server-side calls when the public URL is not reachable from the pod; empty = issuer
+    internalUrl: ""
+    clientId: blog
+    # key: client-secret
+    existingSecret: blog-oidc
+
+media:
+  root: /var/lib/blog/media
+  persistence:
+    # The cluster default storage class (empty) is the cheapest choice: on the single-node k3s it is local-path, at no extra cost.
+    # 5Gi holds the quota of 500 full accounts (10 MiB each) and far more real ones; processed WebP images are small. Grow it
+    # when the volume is 70% full (the reconciliation log and the media root health indicator show the usage).
+    storageClass: ""
+    size: 5Gi
+  # The app compares the volume with the database once a day and reports orphan files and rows without a file (log and metrics
+  # blog_media_reconcile_*). fix: true also deletes files no row refers to; set it for one run after restoring the database.
+  reconcile:
+    fix: false
+  # Proof of concept (docs/media-backup.md), off by default: a CronJob that snapshots the media volume read-only with restic into
+  # an S3-compatible bucket. There is no bucket or credential yet, so nothing here has run against a real repository.
+  backup:
+    enabled: false
+    schedule: "17 3 * * *"
+    # a tag, not a digest: pin by digest once the target and the tool are chosen
+    image: docker.io/restic/restic:0.17.3
+    activeDeadlineSeconds: 3600
+    # retention: the last 7 daily and 4 weekly snapshots (restic forget --prune after each run)
+    keepDaily: 7
+    keepWeekly: 4
+    # keys: RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+    existingSecret: ""
+
+portal:
+  # public URL of the portal apps.json; empty = no app switcher
+  appsUrl: ""
+
+ingress:
+  enabled: true
+  # empty = the cluster default class
+  className: ""
+  host: ""
+  annotations: {}
+  # Request body limit at the ingress: 11 MiB, the largest image upload (10 MiB file plus multipart overhead). With Traefik, set
+  # traefik: true: an IngressRoute sends only POST .../assets through a buffering middleware (413 above the limit). Another
+  # controller needs its own setting (nginx: proxy-body-size 11m).
+  bodyLimit:
+    traefik: false
+    bytes: 11534336
+  tls:
+    enabled: false
+    secretName: blog-tls
+    # name of a ClusterIssuer; adds the cert-manager annotation
+    clusterIssuer: ""
+
+networkPolicy:
+  enabled: true
+  # namespace of the ingress controller allowed to reach the app
+  ingressControllerNamespaceLabels:
+    kubernetes.io/metadata.name: kube-system
+  # the IdP's namespace: its server posts the back-channel logout token to the app (OIDC Back-Channel Logout)
+  appClientsNamespaceLabels:
+    kubernetes.io/metadata.name: idp
+  # namespace of the monitoring stack allowed to reach the management port; empty = nobody (the portal sets it
+  # when the stack exists, e.g. kubernetes.io/metadata.name: monitoring)
+  monitoringNamespaceLabels: {}

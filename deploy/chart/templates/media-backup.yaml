@@ -1,0 +1,79 @@
+{{- if .Values.media.backup.enabled }}
+{{- /* Proof of concept, off by default: see docs/media-backup.md. Needs a deployment target with an S3-compatible bucket. */}}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "portal-lib.name" . }}-media-backup
+  labels:
+    {{- include "portal-lib.labels" . | nindent 4 }}
+    app.kubernetes.io/component: media-backup
+spec:
+  schedule: {{ .Values.media.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: {{ .Values.media.backup.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- /* not the app's selector labels: no Service, NetworkPolicy or rollout picks this pod up */}}
+            app.kubernetes.io/name: {{ .Chart.Name }}-media-backup
+            app.kubernetes.io/instance: {{ .Release.Name }}
+            app.kubernetes.io/component: media-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # the volume is ReadWriteOnce: a second pod can mount it only on the node where the app runs
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      {{- include "portal-lib.selectorLabels" . | nindent 22 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: restic
+              image: {{ .Values.media.backup.image | quote }}
+              imagePullPolicy: IfNotPresent
+              # the image's entrypoint is restic; run a short script instead: back up, then thin out the snapshots
+              command: [sh, -ec]
+              args:
+                - |
+                  restic backup --tag blog-media --host {{ include "portal-lib.name" . }} {{ .Values.media.root | quote }}
+                  restic forget --tag blog-media --host {{ include "portal-lib.name" . }} --keep-daily {{ .Values.media.backup.keepDaily }} --keep-weekly {{ .Values.media.backup.keepWeekly }} --prune
+              # keys: RESTIC_REPOSITORY, RESTIC_PASSWORD, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+              envFrom:
+                - secretRef:
+                    name: {{ required "media.backup.existingSecret must be set when media.backup.enabled" .Values.media.backup.existingSecret }}
+              env:
+                - name: RESTIC_CACHE_DIR
+                  value: /tmp/restic-cache
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: media
+                  mountPath: {{ .Values.media.root | quote }}
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: media
+              persistentVolumeClaim:
+                claimName: {{ include "portal-lib.name" . }}-media
+                readOnly: true
+            - name: tmp
+              emptyDir: {}
+{{- end }}

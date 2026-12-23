@@ -1,0 +1,12 @@
+{{ include "portal-lib.deployment" (dict
+    "context" .
+    "env" (include "portal-lib.springAppEnv" .)
+    "volumes" (printf "%s\n- name: blog-media\n  persistentVolumeClaim:\n    claimName: %s-media" (include "portal-lib.springAppVolumes" (dict "context" . "prefix" "portal")) (include "portal-lib.name" .))
+    "volumeMounts" (printf "%s\n- name: blog-media\n  mountPath: %s" (include "portal-lib.springVolumeMounts" .) .Values.media.root)
+    "podAnnotations" (dict "checksum/config" (include (print $.Template.BasePath "/configmap.yaml") . | sha256sum))) }}
+---
+{{ include "portal-lib.service" . }}
+{{- if .Values.ingress.enabled }}
+---
+{{ include "portal-lib.ingress" . }}
+{{- end }}

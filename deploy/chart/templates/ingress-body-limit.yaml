@@ -1,0 +1,38 @@
+{{- if and .Values.ingress.enabled .Values.ingress.bodyLimit.traefik }}
+# Request body limit for image uploads with Traefik: only POST .../assets goes through the buffering middleware, which refuses a
+# body above the limit with 413 before it reaches the app. The middleware must not cover the whole host: Traefik's buffering
+# fails ("no data ready", a 500) on responses without a body, such as the login redirect or a 204. The more specific rule wins over
+# the plain Ingress of portal-lib. The app itself accepts up to 11 MiB for an upload; every other request is far smaller.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "portal-lib.name" . }}-body-limit
+  labels:
+    {{- include "portal-lib.labels" . | nindent 4 }}
+spec:
+  buffering:
+    maxRequestBodyBytes: {{ .Values.ingress.bodyLimit.bytes }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "portal-lib.name" . }}-upload
+  labels:
+    {{- include "portal-lib.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ if .Values.ingress.tls.enabled }}websecure{{ else }}web{{ end }}
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.ingress.host }}`) && Method(`POST`) && PathRegexp(`^/api/v1/posts/[^/]+/[^/]+/assets$`)
+      priority: 1000
+      middlewares:
+        - name: {{ include "portal-lib.name" . }}-body-limit
+      services:
+        - name: {{ include "portal-lib.name" . }}
+          port: http
+  {{- if .Values.ingress.tls.enabled }}
+  tls:
+    secretName: {{ .Values.ingress.tls.secretName }}
+  {{- end }}
+{{- end }}

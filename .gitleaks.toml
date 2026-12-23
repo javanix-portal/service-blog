@@ -1,0 +1,11 @@
+# Extends the default ruleset. The only allowlisted paths are test sources: their API keys and JWTs are fixtures
+# made up and never valid anywhere. Applies to the whole history.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test fixtures: fake API keys and JWTs"
+paths = [
+  '''backend/src/test/''',
+  '''frontend/src/.*\.test\.tsx?$''',
+]
