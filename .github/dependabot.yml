@@ -1,0 +1,26 @@
+# Starting point of every new repository: add the ecosystems the project uses (maven, gradle, npm, docker, ...), e.g.
+#   - package-ecosystem: gradle
+#     directory: /backend
+#     schedule: {interval: weekly}
+#
+# An app that uses the portal's Java libraries (com.javanix.portal:*, a public Maven repository on GitHub Pages) also needs this registry,
+# with throw-away credentials, otherwise Dependabot fails the whole gradle update ("can't authenticate to a private package registry").
+# The password is the organization's Dependabot secret PORTAL_LIBS_PASSWORD (any value):
+#   registries:
+#     portal-libs:
+#       type: maven-repository
+#       url: https://javanix-portal.github.io/shared-java-libs/maven
+#       username: public
+#       password: ${{secrets.PORTAL_LIBS_PASSWORD}}
+# and `registries: [portal-libs]` plus `ignore: [{dependency-name: 'com.javanix.portal:*'}]` on the gradle entry: identity, web and testkit
+# arrive as pull requests of the release workflow of shared-java-libs (internal-ci/docs/dependencies.md), the repository must be listed in
+# internal-ci/config/consumers.json. The same goes for `portal-lib` (an OCI chart, which Dependabot cannot read) and
+# `@javanix-portal/widgets` (GitHub Packages, needs a token): ignore the npm package, list the repository in consumers.json.
+# See service-skills/.github/dependabot.yml.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    groups:
+      actions: {patterns: ['*']}
