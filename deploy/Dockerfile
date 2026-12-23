@@ -53,6 +53,10 @@ LABEL org.opencontainers.image.source="https://github.com/javanix-portal/service
 # vips-tools: the libvips command line tools that process uploaded images in separate processes (MediaService), vips-heif: AVIF
 # numeric uid: the chart sets runAsNonRoot, which the kubelet can only verify for a number
 RUN addgroup -S app && adduser -S -u 10001 app -G app && apk upgrade --no-cache && apk add --no-cache zlib vips-tools vips-heif
+# the media root exists and belongs to the app user, so that the image also starts without the volume (the image smoke test of the CI,
+# a bare `docker run`); the chart mounts its PVC at the same path (media.persistence.mountPath)
+RUN mkdir -p /var/lib/blog/media && chown -R 10001:10001 /var/lib/blog
+ENV BLOG_MEDIA_ROOT=/var/lib/blog/media
 COPY --from=jlink /jre /opt/jre
 COPY --from=jlink /app.jar /app.jar
 # The three levers, in order of effect: Spring AOT (-Dspring.aot.enabled, the AOT output is in the jar), the serial collector with
