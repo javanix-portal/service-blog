@@ -28,6 +28,12 @@ repositories {
 
 
 dependencies {
+    constraints {
+        // CVE-2026-118028 (tomcat-embed-core < 11.0.29, CRITICAL in the image scan); drop them when Spring Boot manages 11.0.29 or newer
+        for (artifact in listOf("tomcat-embed-core", "tomcat-embed-el", "tomcat-embed-websocket")) {
+            implementation("org.apache.tomcat.embed:$artifact:11.0.29") { because("CVE-2026-118028") }
+        }
+    }
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
     implementation(platform(libs.spring.modulith.bom))
 

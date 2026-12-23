@@ -30,6 +30,8 @@ jobs:
       description: 'Private and public Markdown blogs for the Javanix portal'
       # Blog owns one PVC for its private media filesystem; the platform still owns DBs and Secrets.
       chart-forbidden-kinds: 'StatefulSet|Secret|CronJob'
+      # MediaTests run the libvips command line tools (vips, vipsheader, vipsthumbnail); AVIF/HEIF need the libheif plugins
+      backend-apt-packages: 'libvips-tools libheif-plugin-aomdec libheif-plugin-aomenc'
       smoke-prop-prefix: PORTAL
       smoke: true
       publish-chart: true
